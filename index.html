@@ -335,7 +335,7 @@ function bulk(replace){
 }
 /* Remove made-up speakers and churches, and every visit that involves one. Renamed or added entries stay */
 function clearDemo(){
-  tab='places';
+  tab='people';
   change(()=>{
     const real=l=>l.filter(x=>!isDemo(x)),ids=l=>new Set(l.map(x=>x.id));
     S.churches=real(S.churches);S.speakers=real(S.speakers);
