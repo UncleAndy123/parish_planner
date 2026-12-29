@@ -1,10 +1,14 @@
-# Every push and pull request is tested. Pushing a tag such as v1.2.0 also publishes a release.
+# Every push and pull request is tested. To publish a release: Actions > Build > Run workflow, and enter a version.
 name: Build
 on:
   push:
     branches: [main]
-    tags: ['v*']
   pull_request:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release, such as v1.2.0
+        required: true
 
 permissions:
   contents: read
@@ -13,6 +17,12 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      - name: Check the version number
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Use a version like v1.2.0"; exit 1; }
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm }
@@ -23,14 +33,14 @@ jobs:
       - run: npm test
       - name: Add the icon and version details to the exe
         env:
-          NUMBER: ${{ github.ref_type == 'tag' && github.ref_name || 'v0.0.0' }}
+          NUMBER: ${{ inputs.version || 'v0.0.0' }}
         run: >-
           go run github.com/tc-hib/go-winres@v0.3.3 simply --arch amd64 --icon assets/icon.png --manifest gui
           --product-name "Parish Planner" --file-description "Parish Planner"
           --product-version "${NUMBER#v}" --file-version "${NUMBER#v}"
       - run: ./build.sh "$VERSION"
         env:
-          VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'dev build' }}
+          VERSION: ${{ inputs.version || 'dev build' }}
       - uses: actions/upload-artifact@v7
         with: { name: dist, path: dist/, if-no-files-found: error }
 
@@ -48,7 +58,7 @@ jobs:
         timeout-minutes: 5
 
   release:
-    if: github.ref_type == 'tag'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     needs: [build, windows]
     runs-on: ubuntu-latest
     permissions:
@@ -60,7 +70,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ github.ref_name }}
+          VERSION: ${{ inputs.version }}
         run: |
           cat > notes.md <<'EOF'
           Both files are the same app, so you only need one.
@@ -70,4 +80,4 @@ jobs:
 
           Updating? Download a backup from "Save and share" first, then replace the old file with the new one.
           EOF
-          gh release create "$TAG" dist/parish-planner.exe dist/parish-planner.html --title "Parish Planner $TAG" --notes-file notes.md --generate-notes --verify-tag
+          gh release create "$VERSION" dist/parish-planner.exe dist/parish-planner.html --target "$GITHUB_SHA" --title "Parish Planner $VERSION" --notes-file notes.md --generate-notes

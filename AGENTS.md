@@ -62,10 +62,6 @@ There is no server copy. Losing local data means losing the schedule.
 
 ## Releasing
 
-Tag a tested commit on `main` and push the tag:
+On GitHub, open Actions, choose Build, click **Run workflow** on `main`, and enter a version like `v1.2.0`.
 
-```
-git tag v1.2.0 && git push origin v1.2.0
-```
-
-`.github/workflows/build.yml` tests the page, builds both files, checks on real Windows that the exe opens and keeps its data after closing, then publishes them together. The release is done when both files are attached to it. Use plain `vMAJOR.MINOR.PATCH` tags, since Windows version details accept only numbers. If a release is bad, publish a higher version rather than moving its tag.
+`.github/workflows/build.yml` tests the page, builds both files, checks on real Windows that the exe opens and keeps its data after closing, then creates the tag and publishes both files together. The release is done when both files are attached to it. Use plain `vMAJOR.MINOR.PATCH`, since Windows version details accept only numbers. If a release is bad, publish a higher version rather than replacing it. Agent sessions may be blocked from pushing tags or starting workflows; ask the owner to click the button.
