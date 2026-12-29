@@ -1,0 +1,13 @@
+{
+  "name": "parish-planner",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "./build.sh",
+    "test": "node --test test/app.test.js",
+    "smoke": "node test/smoke.js"
+  },
+  "devDependencies": {
+    "playwright": "^1.61.0"
+  }
+}

@@ -1,0 +1,73 @@
+# Every push and pull request is tested. Pushing a tag such as v1.2.0 also publishes a release.
+name: Build
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-go@v7
+        with: { go-version: stable, cache: false }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+      - name: Add the icon and version details to the exe
+        env:
+          NUMBER: ${{ github.ref_type == 'tag' && github.ref_name || 'v0.0.0' }}
+        run: >-
+          go run github.com/tc-hib/go-winres@v0.3.3 simply --arch amd64 --icon assets/icon.png --manifest gui
+          --product-name "Parish Planner" --file-description "Parish Planner"
+          --product-version "${NUMBER#v}" --file-version "${NUMBER#v}"
+      - run: ./build.sh "$VERSION"
+        env:
+          VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'dev build' }}
+      - uses: actions/upload-artifact@v7
+        with: { name: dist, path: dist/, if-no-files-found: error }
+
+  windows:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - uses: actions/download-artifact@v8
+        with: { name: dist, path: dist }
+      - run: npm ci
+      - run: npm run smoke -- dist/parish-planner.exe
+        timeout-minutes: 5
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: [build, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { name: dist, path: dist }
+      - name: Publish the exe and html together
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cat > notes.md <<'EOF'
+          Both files are the same app, so you only need one.
+
+          - **parish-planner.exe**: for Windows. Opens in its own window.
+          - **parish-planner.html**: for anything else. Opens in your web browser.
+
+          Updating? Download a backup from "Save and share" first, then replace the old file with the new one.
+          EOF
+          gh release create "$TAG" dist/parish-planner.exe dist/parish-planner.html --title "Parish Planner $TAG" --notes-file notes.md --generate-notes --verify-tag
