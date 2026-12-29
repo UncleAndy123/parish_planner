@@ -15,6 +15,7 @@ One JSON object, `S`, saved to `localStorage` after each change. Backups are the
 - `visits: [{d, c, s, lock}]` holds past and planned visits **in one list**. A visit before `rules.start` is history; from there on it is schedule. Moving `start` forward is all it takes to archive a year.
 - `churches: [{id, name, nth, every, off}]`: `nth` is the Sunday (`1`-`4`, `L`, `13`, `24`, `all`), `every` the interval in months, `off` which months of the cycle (`monthNumber % every`). Every interval must divide 12, or `off` stops meaning fixed calendar months.
 - `speakers: [{id, name, home, skip, away, out, max, share}]`: `share` weights how many visits he gets (1 is normal), `max` is a hard yearly cap, `out` holds personal events (`{d, c, note, w}`). They block dates but never count as visits.
+- The sample data is listed in `DEMO`. An entry counts as sample while its id and name both match, so renaming one makes it the user's own and **Clear sample data** keeps it. Changing `DEMO` turns old samples in saved data into "real" entries.
 - Removed speakers and churches stay in the list with `gone: true`, because history refers to them by id. Read the live lists through `S_()` and `C_()`.
 
 Dates are `YYYY-MM-DD` strings, compared as text. Take "today" from local time; `toISOString()` gives tomorrow's date in the evening in the Americas.

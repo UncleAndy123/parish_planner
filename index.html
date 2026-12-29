@@ -44,6 +44,7 @@ label{display:block;font-size:14px;font-weight:600}.row{display:flex;flex-wrap:w
 </div></header>
 
 <style>
+#demo{justify-content:space-between;align-items:center;background:var(--soft);border-radius:6px;padding:8px 8px 8px 14px;margin-bottom:18px}
 .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}.stats b{display:block;font:700 30px/1.1 Georgia,serif}.stats .bad b{color:var(--bad)}
 @media(max-width:600px){.stats{grid-template-columns:1fr 1fr}}
 nav{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:22px 0 18px;overflow-x:auto}
@@ -51,6 +52,7 @@ nav button{flex:none;min-height:44px;border:0;border-bottom:3px solid transparen
 nav button[aria-selected=true]{color:var(--ink);border-color:var(--gilt)}
 </style>
 <main class="band"><div class="in">
+<div class="row" id="demo"><p>These are made-up names, so you can try things out.</p><button class="btn" data-a="clearDemo">Clear sample data</button></div>
 <div class="stats" id="stats" aria-live="polite"></div>
 <nav role="tablist" id="tabs"><button role="tab" data-t="plan">Schedule</button><button role="tab" data-t="people">Speakers</button><button role="tab" data-t="places">Churches</button><button role="tab" data-t="events">Other events</button><button role="tab" data-t="past">Past visits</button><button role="tab" data-t="files">Save and share</button></nav>
 
@@ -67,6 +69,7 @@ td{border-bottom:1px solid var(--line);padding:4px;vertical-align:middle}.date{f
 <section id="plan">
 <div class="row bar"><p class="small mute">Click any visit to swap, lock or clear it. A gold line means locked: generating again won't change it.</p>
 <label>Find a speaker<select id="find"></select></label></div>
+<p id="empty">Nothing to schedule yet. Add your churches and speakers on the next two tabs, then click Generate schedule.</p>
 <div class="scroll"><table id="grid"></table></div>
 </section>
 
@@ -101,7 +104,6 @@ details{margin-top:14px}summary{cursor:pointer;font-weight:600;padding:10px 0}te
 <div class="row"><button class="btn gilt" data-a="csv">Download schedule (CSV)</button><button class="btn" data-a="copy">Copy schedule</button><button class="btn" data-a="json">Download backup</button><button class="btn" data-a="copyJ">Copy backup</button></div>
 <details open><summary>Restore a backup</summary><label>Choose a backup file<input type="file" id="load" accept=".json,application/json"></label><p></p><label>Or paste a copied backup<textarea id="paste"></textarea></label><p></p><button class="btn" data-a="restore">Restore pasted backup</button></details>
 </section>
-<p class="small mute" id="sample">The names, events and past visits shown are made up. Replace them on the other tabs.</p>
 <p class="small mute">Parish Planner, <span id="version">dev build</span></p>
 </div></main>
 
@@ -210,15 +212,19 @@ function build(speakers,churches,kept,r,rnd=Math.random,tries=40){
 
 /* ---------- state ---------- */
 let S,undo=[],tab='plan';
+const DEMO={c:['Cedar Grove','Mill Creek','Fairview','Stony Run','Pleasant Hill','Maple Bend','Locust Valley'],
+  s:['Aaron Fielding','Ben Hartwell','Caleb Norris','Daniel Whitcomb','Eli Sommers','Frank Adler','Glen Barlow','Henry Tate','Isaac Penrose','James Colby','Kevin Marsh','Leon Whitaker','Mark Ellison','Nathan Brooks','Owen Carver','Paul Ridgeway','Quentin Shaw','Ray Holloway','Samuel Trent','Thomas Avery','Urban Leigh','Vernon Pratt','Wesley Dunn','Xavier Boone','Yale Kimble','Zach Merritt','Lewis Garner']};
+/* Still a made-up entry, not renamed by the user */
+const isDemo=x=>DEMO[x.id[0]]?.[x.id.slice(1)]===x.name;
 function sample(){
   let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
-  const churches=['Cedar Grove','Mill Creek','Fairview','Stony Run','Pleasant Hill','Maple Bend','Locust Valley'].map((name,i)=>({id:'c'+i,name,nth:'1234L23'[i],every:[1,2,1,4,1,3,2][i],off:[0,0,0,1,0,2,1][i]}));
-  const speakers=['Aaron Fielding','Ben Hartwell','Caleb Norris','Daniel Whitcomb','Eli Sommers','Frank Adler','Glen Barlow','Henry Tate','Isaac Penrose','James Colby','Kevin Marsh','Leon Whitaker','Mark Ellison','Nathan Brooks','Owen Carver','Paul Ridgeway','Quentin Shaw','Ray Holloway','Samuel Trent','Thomas Avery','Urban Leigh','Vernon Pratt','Wesley Dunn','Xavier Boone','Yale Kimble','Zach Merritt','Lewis Garner'].map((name,i)=>({id:'s'+i,name,home:'c'+i%7,skip:[],away:[],out:[],max:0,share:1}));
+  const churches=DEMO.c.map((name,i)=>({id:'c'+i,name,nth:'1234L23'[i],every:[1,2,1,4,1,3,2][i],off:[0,0,0,1,0,2,1][i]}));
+  const speakers=DEMO.s.map((name,i)=>({id:'s'+i,name,home:'c'+i%7,skip:[],away:[],out:[],max:0,share:1}));
   const now=new Date(),next=now.getFullYear()*12+now.getMonth()+1;
   speakers[3].away=[monS(next+2),monS(next+3)];speakers[11].max=2;speakers[5].out=[{d:monS(next+1)+'-13',c:'c2',note:'Wedding',w:2}];
   const rules={start:monS(next),months:12,gap:12,rest:8};
   const past=build(speakers,churches,[],{...rules,start:monS(next-12)},rnd,5).map(v=>({...v,lock:true}));
-  return{v:1,sample:true,n:100,speakers,churches,rules,visits:build(speakers,churches,past,rules,rnd)};
+  return{v:1,n:100,speakers,churches,rules,visits:build(speakers,churches,past,rules,rnd)};
 }
 const good=x=>x&&x.v===1&&Array.isArray(x.speakers)&&Array.isArray(x.churches)&&Array.isArray(x.visits)&&x.rules&&/^\d{4}-\d\d$/.test(x.rules.start)&&x.rules.months>0&&x.rules.months<=60&&x.speakers.every(s=>s.id&&Array.isArray(s.skip)&&Array.isArray(s.away))&&x.visits.every(v=>isDate(v.d));
 const newC=(name,nth='1',every=1)=>({id:newId(),name,nth,every,off:monN(from())%every});
@@ -273,7 +279,7 @@ const sorted=l=>[...l].sort((a,b)=>a.name.localeCompare(b.name));
 function draw(){
   const r=S.rules,mine=bySpeaker(S.visits),P=planned(),bad=broken();
   for(const k of['start','months','gap','rest'])$(k).value=r[k];
-  $('undo').disabled=!undo.length;$('sample').hidden=!S.sample;
+  $('undo').disabled=!undo.length;$('demo').hidden=![...C_(),...S_()].some(isDemo);
   const open=openCount(),counts=S_().map(s=>P.filter(v=>v.s===s.id).length),lo=Math.min(...counts),hi=Math.max(...counts);
   let gap=Infinity;for(const v of P)for(const w of mine.get(v.s))if(w!==v&&w.c===v.c)gap=Math.min(gap,Math.abs(monN(w.d)-monN(v.d)));
   $('stats').innerHTML=[[P.length,'visits planned'],[open,'open spots',open],[counts.length?(lo===hi?lo:`${lo} to ${hi}`):0,'visits per speaker'],[bad.size?bad.size:gap===Infinity?'None':gap+' mo',bad.size?'visits that break a rule':'shortest return to a church',bad.size]].map(([a,b,x])=>`<div class="${x?'bad':''}"><b>${a}</b>${b}</div>`).join('');
@@ -284,6 +290,7 @@ function draw(){
   const rows=Array.from({length:+r.months},(_,i)=>monS(monN(from())+i));
   const cell=v=>{const b=v.s&&bad.get(v),n=v.s?esc(nameOf(S.speakers,v.s)):'Open';
     return`<button class="cell ${!v.s?'open':''} ${b?'bad':''} ${v.lock?'lock':''} ${v.s&&f===v.s?'hit':''}" data-a="cell" data-d="${v.d}" data-c="${esc(v.c)}" aria-label="${n}${v.lock?', locked':''}, ${esc(nameOf(S.churches,v.c))}, ${show(v.d)}"><small>${show(v.d,DAY)}</small>${n}${b?`<small>${esc(b)}</small>`:''}</button>`};
+  $('empty').hidden=!!(C_().length&&S_().length);$('grid').hidden=!C_().length;
   $('grid').innerHTML='<thead><tr><th>Month</th>'+C_().map(c=>`<th>${esc(c.name)}<small>${NTH[c.nth]}</small><small>${EVERY[c.every]}</small></th>`).join('')+'</tr></thead><tbody>'+rows.map(k=>`<tr><td class="date">${show(k+'-01',{month:'short',year:'numeric'})}</td>`+C_().map(c=>{const l=at.get(k+c.id);return l?`<td data-l="${esc(c.name)}"><div>${l.map(cell).join('')}</div></td>`:'<td class="none"></td>'}).join('')+'</tr>').join('')+'</tbody>';
   $('sHome').innerHTML=opts(C_(),$('sHome').value,'Not one of these');
   $('sList').innerHTML=sorted(S_()).map(s=>`<li><div><b>${esc(s.name)}</b><div class="small mute">${s.home?'Home: '+esc(nameOf(S.churches,s.home)):'No home church listed'}${s.away.length?' · '+s.away.length+' months unavailable':''}${s.share!==1?` · ${s.share}× share of visits`:''}${s.max?' · up to '+(+s.max)+' a year':''}</div></div><div class="dots">${P.filter(v=>v.s===s.id).sort((a,b)=>a.d<b.d?-1:1).map(v=>`<span>${show(v.d,{month:'short',day:'numeric'})}, ${esc(nameOf(S.churches,v.c))}</span>`).join('')||'<span>No visits planned</span>'}</div><button class="btn" data-a="editS" data-id="${esc(s.id)}" aria-label="Edit ${esc(s.name)}">Edit</button></li>`).join('');
@@ -322,9 +329,20 @@ const newId=()=>'n'+S.n++,find=(l,n)=>l.find(x=>x.name.toLowerCase()===n.trim().
 const addSpeaker=(name,home)=>S.speakers.push({id:newId(),name,home:home||'',skip:[],away:[],out:[],max:0,share:1});
 function bulk(replace){
   const lines=$('sBulk').value.split('\n').map(l=>l.split(/[,\t]/).map(x=>x.trim())).filter(l=>l[0]);if(!lines.length)return toast('Paste at least one name first.');
-  let made=0,skipped=0;change(()=>{if(replace){S.speakers=[];S.visits=[];S.sample=false}
+  let made=0,skipped=0;change(()=>{if(replace){S.speakers=[];S.visits=[]}
     for(const[n,h]of lines){if(find(S_(),n)){skipped++;continue}let c=h&&find(C_(),h);if(h&&!c){c=newC(h);S.churches.push(c);made++}addSpeaker(n,c?.id)}});
   $('sBulk').value='';toast(`${lines.length-skipped} speakers added.${skipped?` ${skipped} already listed.`:''}${made?` ${made} new churches added too, set to the 1st Sunday of every month.`:''}`);
+}
+/* Remove made-up speakers and churches, and every visit that involves one. Renamed or added entries stay */
+function clearDemo(){
+  tab='places';
+  change(()=>{
+    const real=l=>l.filter(x=>!isDemo(x)),ids=l=>new Set(l.map(x=>x.id));
+    S.churches=real(S.churches);S.speakers=real(S.speakers);
+    const c=ids(S.churches),s=ids(S.speakers),keep=id=>c.has(id)?id:'';
+    S.visits=S.visits.filter(v=>c.has(v.c)&&s.has(v.s));
+    for(const p of S.speakers){p.home=keep(p.home);p.skip=p.skip.filter(keep);for(const e of p.out)e.c=keep(e.c)}
+  },'Sample data cleared. Undo brings it back.');
 }
 function bulkVisits(){
   const bad=[],ok=[];for(const l of $('vBulk').value.split('\n').filter(x=>x.trim())){const[d,c,s]=l.split(/[,\t]/).map(x=>x.trim()),C=c&&find(C_(),c),P=s&&find(S_(),s);isDate(d)&&d<from()&&C&&P?ok.push({d,c:C.id,s:P.id,lock:true}):bad.push(l)}
@@ -354,7 +372,7 @@ const act={
   delC(){change(()=>{S.churches.find(c=>c.id===ctx.id).gone=true;S.visits=S.visits.filter(v=>v.c!==ctx.id||v.d<from()||v.d<today());for(const s of S.speakers)if(s.home===ctx.id)s.home=''},'Church removed.');dlg.close()},
   delE:b=>change(()=>{S.speakers.find(s=>s.id===b.dataset.id).out.splice(+b.dataset.i,1)}),
   delV:b=>change(()=>{S.visits.splice(+b.dataset.i,1)}),
-  bulkAdd:()=>bulk(false),bulkNew:()=>bulk(true),bulkV:bulkVisits,
+  bulkAdd:()=>bulk(false),bulkNew:()=>bulk(true),bulkV:bulkVisits,clearDemo,
   csv:()=>give('speaker-schedule.csv',table(',',q)),json:()=>give('speaker-schedule-backup.json',JSON.stringify(S)),
   copy:()=>copy(table('\t',x=>x)),copyJ:()=>copy(JSON.stringify(S)),restore:()=>restore($('paste').value)
 };

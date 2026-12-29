@@ -19,17 +19,17 @@ Windows may say it "protected your PC" the first time you open the exe. That's b
 
 ## Setting it up
 
-It opens with made-up names so you can poke around first. When you're ready to put in the real ones:
+It opens with made-up names so you can poke around first. When you've seen enough, click **Clear sample data** at the top. Then put in the real ones:
 
-1. **Churches.** Click Edit to rename the samples, and add or remove churches until the list is right. For each one, pick which Sunday they like and how often they want a guest. If a church has one every four months, you can also choose which months.
-2. **Speakers.** Open "Paste a list of speakers" and paste them in, one per line, with their home church after a comma:
+1. **Speakers.** Open "Paste a list of speakers" and paste them in, one per line, with their home church after a comma:
 
    ```
    John Smith, Cedar Grove
    Dave Miller, Fairview
    ```
 
-   Then click **Replace the list**. This clears out the sample visits as well.
+   Click **Add to list**. Any church it hasn't seen before gets added for you.
+2. **Churches.** Add any that are missing. For each one, pick which Sunday they like and how often they want a guest. If a church has one every four months, you can also choose which months.
 3. **Past visits.** If you know who went where over the last year or so, add it here. The more it knows, the better it does at not repeating itself. You can paste these too: `2026-05-03, Cedar Grove, John Smith`
 4. Check the rules at the top of the page, then click **Generate schedule**.
 

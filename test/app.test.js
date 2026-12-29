@@ -192,6 +192,48 @@ test('backup and CSV downloads; a backup restores exactly', async () => {
   assert.deepEqual(await state(), s);
 });
 
+test('clearing sample data leaves an empty planner that can be filled in', async () => {
+  const s = await state();
+  await page.click('[data-a=clearDemo]');
+  const empty = await state();
+  assert.deepEqual([empty.churches, empty.speakers, empty.visits], [[], [], []]);
+  assert.deepEqual(empty.rules, s.rules);
+  assert.ok(await page.locator('#demo').isHidden());
+  await tab('plan');
+  assert.ok(await page.locator('#empty').isVisible());
+  await page.click('#undo');
+  assert.deepEqual(await state(), s);
+  await page.click('[data-a=clearDemo]');
+  await tab('people');
+  await page.click('#people summary');
+  await page.fill('#sBulk', 'Ann One, North\nBob Two, South\nCal Three, East\nDon Four, West');
+  await page.click('[data-a=bulkAdd]');
+  await page.click('#gen');
+  assert.equal((await state()).churches.length, 4);
+  assert.ok(planned(await state()).length > 0);
+  assert.deepEqual(await broken(), []);
+});
+
+test('clearing sample data keeps what the user renamed or added', async () => {
+  const rename = async (t, edit, save, name) => {
+    await tab(t);
+    await page.locator(`[data-a=${edit}]`).first().click();
+    await page.fill('#eName', name);
+    await page.click(`[data-a=${save}]`);
+  };
+  await rename('places', 'editC', 'saveC', 'Real Church');
+  await rename('people', 'editS', 'saveS', 'Real Speaker');
+  await page.fill('#sName', 'Added Speaker');
+  await page.selectOption('#sHome', { label: 'Mill Creek' });
+  await page.click('#addS button');
+  await page.click('[data-a=clearDemo]');
+  const s = await state();
+  assert.deepEqual(s.churches.map(c => c.name), ['Real Church']);
+  assert.deepEqual(s.speakers.map(p => p.name), ['Real Speaker', 'Added Speaker']);
+  assert.equal(s.speakers[1].home, '', 'a removed church is no longer anyone\'s home');
+  assert.deepEqual(await broken(), []);
+});
+
 test('names are shown as text, never run as markup', async () => {
   await tab('people');
   await page.fill('#sName', '<img src=x onerror="document.title=1">');
